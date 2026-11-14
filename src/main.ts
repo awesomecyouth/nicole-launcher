@@ -16,6 +16,14 @@ app.use(pinia)
 app.use(router)
 app.mount('#app')
 
+// 主窗口配置为 visible:false:待 window-state 插件恢复位置/大小且首屏挂载完成后再显示,
+// 消除启动时"默认位置绘制 → 跳到记忆位置"的闪屏;子窗口本就可见,show 幂等无害
+if ('__TAURI_INTERNALS__' in window) {
+  import('@tauri-apps/api/window')
+    .then(({ getCurrentWindow }) => getCurrentWindow().show())
+    .catch((err) => console.error('window show failed:', err))
+}
+
 // 页面错误红条的内容同步写入运行日志(nicole:error 由 index.html 派发)
 window.addEventListener('nicole:error', (e) => logLine(String((e as CustomEvent).detail)))
 
