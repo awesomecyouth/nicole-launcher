@@ -2,7 +2,7 @@
  * 米哈游请求头工厂:x-rpc 预设族与 Cookie 拼装
  * 依据: docs/plans/2026_10_20__001__phase1__development_plan.md §6.2
  */
-import { BBS_APP_VERSION, BBS_UA, HYP_APP_ID, HYP_UA } from './constants'
+import { HYP_APP_ID, bbsUa, values } from './constants'
 
 /** Cookie 鉴权段类型 */
 export type CookieType = 'SToken' | 'LToken' | 'CookieToken'
@@ -30,26 +30,26 @@ export function cookieHeader(cred: CookieCredential, type: CookieType): string {
   }
 }
 
-/** 米游社 BBS 预设(签到 / 便笺 / 角色列表,client_type=5) */
+/** 米游社 BBS 预设(签到 / 便笺 / 角色列表,client_type=5);UA/版本可配置 */
 export function bbsHeaders(deviceId: string, extra: Record<string, string> = {}): Record<string, string> {
   return {
-    'User-Agent': BBS_UA,
+    'User-Agent': bbsUa(),
     Accept: 'application/json',
-    'x-rpc-app_version': BBS_APP_VERSION,
+    'x-rpc-app_version': values.bbsAppVersion,
     'x-rpc-client_type': '5',
     'x-rpc-device_id': deviceId,
     ...extra,
   }
 }
 
-/** HoyoPlay 容器预设(扫码登录 / 换取登录票据,client_type=3) */
+/** HoyoPlay 容器预设(扫码登录 / 换取登录票据,client_type=3);UA 可配置 */
 export function hypHeaders(
   isOversea: boolean,
   deviceId53?: string,
   extra: Record<string, string> = {}
 ): Record<string, string> {
   const headers: Record<string, string> = {
-    'User-Agent': HYP_UA,
+    'User-Agent': values.hypUa,
     Accept: 'application/json',
     'x-rpc-app_id': isOversea ? HYP_APP_ID.os : HYP_APP_ID.cn,
     'x-rpc-client_type': '3',

@@ -96,7 +96,10 @@ export const useAccountsStore = defineStore('accounts', () => {
     }
 
     const [ltoken, cookie] = await step('派生登录凭据失败', () =>
-      Promise.all([getLTokenBySToken(cred, isOversea), getCookieTokenBySToken(cred, isOversea)])
+      Promise.all([
+        getLTokenBySToken(cred, isOversea, settings.deviceId, cred.mid),
+        getCookieTokenBySToken(cred, isOversea, settings.deviceId, cred.mid),
+      ])
     )
     const fullCred = { ...cred, ltoken, ltuid: cred.stuid }
     const info = await step('获取用户信息失败', () => getUserFullInfo(fullCred, settings.deviceId, isOversea))
@@ -139,8 +142,8 @@ export const useAccountsStore = defineStore('accounts', () => {
     const settings = useSettingsStore()
     const cred: RawCredential = { stuid: user.aid, stoken: user.stoken, mid: user.mid }
     const [ltoken, cookie] = await Promise.all([
-      getLTokenBySToken(cred, user.isOversea),
-      getCookieTokenBySToken(cred, user.isOversea),
+      getLTokenBySToken(cred, user.isOversea, settings.deviceId, user.mid, user.fingerprint),
+      getCookieTokenBySToken(cred, user.isOversea, settings.deviceId, user.mid, user.fingerprint),
     ])
     user.ltoken = ltoken
     user.cookieToken = cookie.cookieToken

@@ -9,7 +9,7 @@
  * 依据: docs/plans/2026_10_20__001__phase1__development_plan.md §6.1
  */
 import { md5 } from 'js-md5'
-import { SALTS, type SaltName } from './constants'
+import { salt as saltOf, type SaltName } from './constants'
 
 const LOWER_ALNUM = 'abcdefghijklmnopqrstuvwxyz0123456789'
 
@@ -35,48 +35,51 @@ export function sortQuery(query: string): string {
 }
 
 /** Gen1 签名(签到 / action_ticket 等,client_type=2/4 类接口) */
-export function dsGen1(salt: SaltName, t: number = Math.floor(Date.now() / 1000), r: string = randomR1()): string {
-  const c = md5(`salt=${SALTS[salt]}&t=${t}&r=${r}`)
+export function dsGen1(name: SaltName, t: number = Math.floor(Date.now() / 1000), r: string = randomR1()): string {
+  const c = md5(`salt=${saltOf(name)}&t=${t}&r=${r}`)
   return `${t},${r},${c}`
 }
 
-/** Gen2 签名(便笺 / token 派生等,client_type=5 类接口) */
+/** Gen2 签名(便笺 / Passport 换票等,client_type=5 类接口) */
 export function dsGen2(
-  salt: SaltName,
+  name: SaltName,
   body: string,
   query: string,
   t: number = Math.floor(Date.now() / 1000),
-  r: number = randomR2()
+  r: number | string = randomR2()
 ): string {
-  // 空 body 的默认值按盐区分:PROD 用 "{}",其余盐(如 X4 的 GET)用空串(Snap.Hutao DataSignOptions)
-  const b = body === '' ? (salt === 'PROD' ? '{}' : '') : body
+  // 空 body 的默认值按盐区分:PROD 用 "{}",其余盐(如 X4 的 GET)用空串(Snap.Hutao DataSignOptions);
+  // Passport 族 r 为 6 位字母数字(includeChars),经参数传入
+  const b = body === '' ? (name === 'PROD' ? '{}' : '') : body
   const q = sortQuery(query)
-  const c = md5(`salt=${SALTS[salt]}&t=${t}&r=${r}&b=${b}&q=${q}`)
+  const c = md5(`salt=${saltOf(name)}&t=${t}&r=${r}&b=${b}&q=${q}`)
   return `${t},${r},${c}`
 }
 
 /**
- * 固定向量自测(期望值由 node crypto 独立计算固化)。
- * 返回失败项列表,空数组即全部通过。
+ * 自测:以当前生效盐值现算期望摘要(独立调用 md5 而非复用被测函数),与实现输出比对。
+ * 盐值被配置文件覆盖时同样自洽;DEV 启动时执行(main.ts)。
  */
 export function dsSelfTest(): string[] {
   const failures: string[] = []
-  const expect = (name: string, actual: string, digest: string, full: string) => {
-    const want = `${full},${digest}`
+  const check = (name: string, actual: string, expectedDigest: string, full: string) => {
+    const want = `${full},${expectedDigest}`
     if (actual !== want) failures.push(`${name}: got ${actual}, want ${want}`)
   }
-  expect('gen1', dsGen1('K2', 1700000000, 'abc123'), '387e4a2ddb11de5ae413379efb8b1d0d', '1700000000,abc123')
-  expect(
-    'gen2-empty',
-    dsGen2('PROD', '', '', 1700000000, 123456),
-    '8d6b5df6b7767e0cee87bf2ea097ec2d',
-    '1700000000,123456'
-  )
-  expect(
+
+  const t = 1700000000
+  const gen1 = dsGen1('K2', t, 'abc123')
+  check('gen1', gen1, md5(`salt=${saltOf('K2')}&t=${t}&r=abc123`), `${t},abc123`)
+
+  const gen2Empty = dsGen2('PROD', '', '', t, 123456)
+  check('gen2-empty', gen2Empty, md5(`salt=${saltOf('PROD')}&t=${t}&r=123456&b={}&q=`), `${t},123456`)
+
+  const gen2Sorted = dsGen2('X4', '{"act_id":"x"}', 'server=cn_gf01&role_id=100', t, 200000)
+  check(
     'gen2-sorted',
-    dsGen2('X4', '{"act_id":"x"}', 'server=cn_gf01&role_id=100', 1700000000, 200000),
-    'f4ad0f9b4bedfb7202431c3ee96f2adf',
-    '1700000000,200000'
+    gen2Sorted,
+    md5(`salt=${saltOf('X4')}&t=${t}&r=200000&b={"act_id":"x"}&q=role_id=100&server=cn_gf01`),
+    `${t},200000`
   )
   return failures
 }

@@ -8,6 +8,7 @@ import { useNotesStore } from './stores/notes'
 import { useLauncherStore } from './stores/launcher'
 import { useSignStore } from './stores/sign'
 import { logLine } from './api/logger'
+import { loadConstants } from './api/constants'
 import './styles/main.css'
 
 const app = createApp(App)
@@ -36,11 +37,13 @@ if (firstSegment === 'geetest' || firstSegment === 'sign') {
 } else {
   // 设置与账号初始化(持久化加载 + 过期凭据惰性刷新);非 Tauri 环境由 store 内部回退
   // 注意:不要在此替换 window.fetch —— 见 src/api/http.ts 头部说明
-  void useSettingsStore(pinia).init()
-  void useAccountsStore(pinia).init()
-  useNotesStore(pinia).setupAutoRefresh()
-  useLauncherStore(pinia).setupMonitor()
-  useSignStore(pinia).setupBridge()
+  void loadConstants().then(() => {
+    void useSettingsStore(pinia).init()
+    void useAccountsStore(pinia).init()
+    useNotesStore(pinia).setupAutoRefresh()
+    useLauncherStore(pinia).setupMonitor()
+    useSignStore(pinia).setupBridge()
+  })
 
   if (import.meta.env.DEV) {
     import('./api/ds').then(({ dsSelfTest }) => {
